@@ -1,5 +1,3 @@
-import java.util.Properties
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
@@ -15,12 +13,6 @@ android {
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
-
-        // Default fireplace address comes from local.properties (not committed), e.g. fireplace.host=<module-ip>
-        val localProps = Properties().apply {
-            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-        }
-        buildConfigField("String", "DEFAULT_HOST", "\"${localProps.getProperty("fireplace.host", "")}\"")
     }
 
     buildTypes {
@@ -36,7 +28,7 @@ android {
     buildFeatures {
       compose = true
       aidl = false
-      buildConfig = true
+      buildConfig = false
       shaders = false
     }
 

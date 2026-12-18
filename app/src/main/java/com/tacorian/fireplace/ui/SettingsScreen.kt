@@ -13,14 +13,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -28,13 +32,16 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -43,15 +50,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.tacorian.fireplace.R
+import com.tacorian.fireplace.data.FireplaceScanner
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,7 +149,59 @@ fun SettingsScreen(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         modifier = Modifier.fillMaxWidth(),
       )
+      FindFireplace(autoStart = host.isBlank(), onFound = { hostText = it })
       Spacer(Modifier.height(24.dp))
+    }
+  }
+}
+
+private sealed interface ScanState {
+  data object Idle : ScanState
+  data object Scanning : ScanState
+  data class Done(val found: List<String>) : ScanState
+}
+
+/** Scans the WiFi network for Proflame modules. One result fills the address in; several are offered as choices. */
+@Composable
+private fun FindFireplace(autoStart: Boolean, onFound: (String) -> Unit) {
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var state by remember { mutableStateOf<ScanState>(ScanState.Idle) }
+  val onFoundNow by rememberUpdatedState(onFound)
+
+  fun start() {
+    state = ScanState.Scanning
+    scope.launch {
+      val found = FireplaceScanner.scan(context)
+      found.singleOrNull()?.let(onFoundNow)
+      state = ScanState.Done(found)
+    }
+  }
+  LaunchedEffect(Unit) { if (autoStart) start() }
+
+  Column(Modifier.padding(top = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
+    when (val s = state) {
+      ScanState.Scanning -> Row(verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(12.dp))
+        Text("Looking for your fireplace…", style = MaterialTheme.typography.bodyMedium)
+      }
+      else -> {
+        if (s is ScanState.Done) {
+          val message = when (s.found.size) {
+            0 -> "No fireplace found. Is the phone on the same WiFi?"
+            1 -> "Found it at ${s.found[0]}."
+            else -> "Found ${s.found.size} fireplaces. Pick one:"
+          }
+          Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          if (s.found.size > 1) {
+            s.found.forEach { ip -> TextButton(onClick = { onFoundNow(ip) }) { Text(ip) } }
+          }
+        }
+        OutlinedButton(onClick = ::start, modifier = Modifier.padding(top = 4.dp)) {
+          Text(if (s is ScanState.Done) "Search again" else "Find fireplace")
+        }
+      }
     }
   }
 }

@@ -15,7 +15,7 @@ It talks directly to the fireplace's Proflame WiFi module, so there's no cloud a
 - **Remote takeover:** when the fireplace was turned on with the handheld remote, the remote overrides
   the app. The app says so and pauses its controls until the remote turns the fire off.
 - **Settings:** theme (System, Light, Dark, wallpaper colors), °F or °C, tile order and visibility,
-  and the module's IP address.
+  and the module's IP address, with a network scan to find it.
 
 ## Requirements
 
@@ -25,7 +25,8 @@ It talks directly to the fireplace's Proflame WiFi module, so there's no cloud a
 ## Setup
 
 1. Build and install the app (below).
-2. Open **Settings** in the app and enter the WiFi module's IP address.
+2. Open **Settings**. The app searches your WiFi for the fireplace and fills in its address.
+   You can also tap **Find fireplace** or type the address yourself.
 3. Allow notifications if you want thermostat safety alerts.
 
 ## Build
